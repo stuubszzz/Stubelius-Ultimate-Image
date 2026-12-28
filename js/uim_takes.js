@@ -70,7 +70,7 @@ class TakesWindow {
     const right = h("div.ut-right");
     this.main.append(left, right);
     const head = h("div.ut-ph", h("div.sim-h2", `${MODE_NAME[run.mode] || run.mode} · ${TASKS[run.task]?.[0] || run.task}`),
-      h("span.sim-muted", `${run.images.length} take${run.images.length > 1 ? "s" : ""}`), run.new ? h("span.sim-chip", icon("info", 12), "new, untested cell") : null);
+      h("span.sim-muted", `${run.images.length} take${run.images.length > 1 ? "s" : ""}`), run.new ? h("span.sim-chip", icon("info", 12), "new here") : null);
 
     if (this.view === "grid") {
       const grid = h("div.ut-grid", { class: run.images.length === 1 ? "one" : run.images.length <= 4 ? "four" : "eight" });

@@ -110,7 +110,7 @@ class FinishWindow {
     const mode = run?.mode;
     right.append(
       h("div.sim-panel", h("div.uf-ph", h("div.sim-h2", "Upscaler"), mode ? h("span.sim-muted", MODE_NAME[mode]) : null), cards, ...extra,
-        mode === "qwen" ? h("div.sim-muted.uf-small", "Qwen pictures can be RGBA: the alpha is dropped before the upscaler, as in the Qwen AIO.") : null),
+        mode === "qwen" ? h("div.sim-muted.uf-small", "A transparent PNG stays transparent.") : null),
       h("div.sim-panel", h("div.uf-ph", h("div.sim-h2", "The take"), take ? h("span.sim-mono", `take ${winner + 1} · seed ${take.seed ?? "?"}`) : null),
         take ? h("img.uf-timg", { src: take.url, alt: "" }) : h("div.sim-muted", "none picked yet"),
         button(fresh ? "Finish again" : "Finish", "download", "cta", () => this.go(), "Run only the finish: the takes come from cache"),

@@ -57,7 +57,7 @@ class Ref:
 
 MODES = ("moss", "qwen", "ideo")
 TASKS = {
-    # task: modes that have it. Marked "new" = not in the AIO it comes from (untested).
+    # task: modes that have it. Marked "new" = not in the AIO it comes from.
     "create": ("moss", "qwen", "ideo"),
     "edit": ("moss", "qwen", "ideo"),
     "combine": ("moss", "qwen", "ideo"),
@@ -67,7 +67,7 @@ TASKS = {
     "guide": ("moss", "qwen"),
     "layout": ("moss", "ideo"),
 }
-NEW_CELLS = {("moss", "area")}  # MOSS has no mask in v1.3; this one is mine
+NEW_CELLS = {("moss", "area")}  # not in the MOSS AIO v1.3
 EDIT_LIKE = {"edit", "combine", "area"}
 
 # Defaults = what the AIOs ship with.
@@ -89,11 +89,14 @@ DEFAULTS = {
         "steps": 30, "cfg": 3.5, "sampler": "res_2s", "scheduler": "simple",
         "slg": True, "attention": "comfy kitchen attention",
         "turbo": False, "turbo_steps": 6, "variety": False, "enhancer": False,
+        "turbo_lora": "moss_image_sft_4step_v2.0.safetensors",
         "edit_lora": "moss_image_edit_lora_rank_64_bf16.safetensors",
         "edit_mp": 1, "edit_steps": 30, "edit_cfg": 4,
         "depth_lora": "moss_image_color_depth_control.safetensors",
+        "moge_model": "moge_3_vitl_fp16.safetensors",
         "guide_source": "photo",   # photo = MoGe makes the map; map = picture is a ready map
         "moge_output": "mask", "guide_strength": 1, "guide_end": 0.6,
+        "snapref_adapter": "snapref_moss_v4_fp8.safetensors",
         "snapref": {},             # SnapRefMoss widget overrides (references, weights, mode...)
         "snapref_steps": 28, "snapref_cfg": 4,
         "mask_grow": 16, "mask_blur": 12,
@@ -195,7 +198,7 @@ def _moss(g: G, s: dict):
     if t == "guide":
         ctrl = g.add("LoadImage", image=s["images"]["control"])
         if s["guide_source"] == "photo":
-            mm = g.add("LoadMoGeModel", model_name="moge_3_vitl_fp16.safetensors")
+            mm = g.add("LoadMoGeModel", model_name=s["moge_model"])
             geo = g.add("MoGeInference", resolution_level=9, fov_x_degrees=0, batch_size=4, force_projection=True,
                         apply_mask=True, refine_steps=3, moge_model=mm.o, image=ctrl.o)
             mp = g.add("MoGeRender", output=s["moge_output"], moge_geometry=geo.o).o
@@ -204,7 +207,7 @@ def _moss(g: G, s: dict):
         depth = g.add("ImageScale", upscale_method="lanczos", width=res[0], height=res[1], crop="center", image=mp)
         model = g.add("LoraLoaderModelOnly", lora_name=s["depth_lora"], strength_model=1, model=model).o
     if t == "character":
-        sr = {"adapter": "snapref_moss_v4_fp8.safetensors", "reference_1": "none", "strength": 1, "fidelity": 1,
+        sr = {"adapter": s["snapref_adapter"], "reference_1": "none", "strength": 1, "fidelity": 1,
               "weight_1": 1, "reference_2": "none", "weight_2": 1, "reference_3": "none", "weight_3": 1,
               "reference_4": "none", "weight_4": 1, "mode": "Character", "style_share": -1, "mix_roles": "",
               "reference_5": "none", "weight_5": 1, "reference_6": "none", "weight_6": 1, "reference_7": "none",
@@ -260,7 +263,7 @@ def _moss(g: G, s: dict):
             sigmas = g.add("BasicScheduler", scheduler="simple", steps=s["snapref_steps"], denoise=1, model=samp_model).o
             guider = g.add("CFGGuider", cfg=s["snapref_cfg"], model=samp_model, positive=pos, negative=neg).o
         elif s["turbo"]:
-            tl = g.add("LoraLoaderModelOnly", lora_name="moss_image_sft_4step_v2.0.safetensors", strength_model=1, model=samp_model)
+            tl = g.add("LoraLoaderModelOnly", lora_name=s["turbo_lora"], strength_model=1, model=samp_model)
             sigmas = g.add("BasicScheduler", scheduler="simple", steps=s["turbo_steps"], denoise=1, model=tl.o).o
             gm = tl.o
             if s["variety"]:
@@ -453,6 +456,59 @@ def node_types(graph: dict) -> set[str]:
     return {n["class_type"] for n in graph.values()}
 
 
+# Model files a graph loads: node type -> (input, models folder)
+LOADERS = {
+    "UNETLoader": ("unet_name", "diffusion_models"), "CLIPLoader": ("clip_name", "text_encoders"),
+    "VAELoader": ("vae_name", "vae"), "LoraLoaderModelOnly": ("lora_name", "loras"), "LoraLoader": ("lora_name", "loras"),
+    "ModelPatchLoader": ("name", "model_patches"), "LoadMoGeModel": ("model_name", "geometry_estimation"),
+}
+# The same encoder under another name: used when the default isn't in the folder (uim_common.js has the same table)
+ALTERNATIVES = {
+    "moss_te_heretic_full_int8_convrot.safetensors": ["qwen3.5_9b_int8_convrot.safetensors"],
+    "qwen3vl_8b_heretic_1.3.0_int8convrot.safetensors": ["qwen3vl_8b_int8_convrot.safetensors"],
+}
+
+
+def _base(name: str) -> str:
+    return str(name).replace("\\", "/").rsplit("/", 1)[-1].lower()
+
+
+def find_file(name: str, have: list[str]) -> str | None:
+    """The file as this ComfyUI lists it: the same name, the same file in another subfolder, or its stock twin."""
+    if name in have:
+        return name
+    for want in [name, *ALTERNATIVES.get(_base(name), [])]:
+        for f in have:
+            if _base(f) == _base(want):
+                return f
+    return None
+
+
+def resolve_files(graph: dict, listing) -> list[str]:
+    """Point every loader at a file that exists. listing(folder) -> file names, or None when unknown.
+    Returns "file (models/folder)" for each one that isn't there."""
+    missing = []
+
+    def one(name, folder):
+        have = listing(folder)
+        if have is None:
+            return name
+        hit = find_file(name, have)
+        if hit is None:
+            missing.append(f"{name} (models/{folder})")
+        return hit or name
+
+    for n in graph.values():
+        if n["class_type"] in LOADERS:
+            key, folder = LOADERS[n["class_type"]]
+            n["inputs"][key] = one(n["inputs"][key], folder)
+        elif n["class_type"] == "Power Lora Loader (rgthree)":
+            for v in n["inputs"].values():
+                if isinstance(v, dict) and v.get("lora") and v.get("on"):
+                    v["lora"] = one(v["lora"], "loras")
+    return list(dict.fromkeys(missing))
+
+
 # Where a missing node type comes from, for the Setup window's message.
 PACKS = {
     "SnapRefMoss": "ComfyUI-SnapRef-Moss", "ReDiverseApply": "ComfyUI-ReDiverse",
@@ -464,11 +520,15 @@ PACKS = {
 
 
 def build_finish(image_link, mode: str, f: dict | None = None, prefix: str = "",
-                 color_lock: str = "StubeliusColorLock") -> tuple[dict, list]:
+                 color_lock: str = "StubeliusColorLock", alpha=None) -> tuple[dict, list]:
+    """alpha = a mask link (1 = see-through, as LoadImage gives it): the finished picture keeps that transparency."""
     f = {**copy.deepcopy(FINISH_DEFAULT), **(f or {})}
     g = G(prefix)
     if f["upscaler"] == "none":
-        return {}, image_link
+        if alpha is None:
+            return {}, image_link
+        out = g.add("JoinImageWithAlpha", image=image_link, alpha=alpha).o
+        return g.finalize(), out
     img = image_link
     if mode == "qwen":   # Qwen can be RGBA; the upscalers take RGB
         img = g.add("SplitImageWithAlpha", image=img).o
@@ -480,4 +540,6 @@ def build_finish(image_link, mode: str, f: dict | None = None, prefix: str = "",
         kw = {"resize_type.scale": f["vsr_scale"]}
         out = g.add("RTXVideoSuperResolution", resize_type="scale by multiplier", **kw, quality=f["vsr_quality"],
                     strength=1, image_encoding="8-bit RGB", images=img).o
+    if alpha is not None:
+        out = g.add("JoinImageWithAlpha", image=out, alpha=alpha).o   # resizes the mask to the picture
     return g.finalize(), out

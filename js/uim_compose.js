@@ -186,7 +186,7 @@ class ComposeWindow {
     };
     if (mode !== "qwen" && (task === "edit" || task === "combine")) {
       rows.push(row("Use the painted mask", toggle(c.use_mask === true, (v) => setCompose("use_mask", v ? true : undefined)),
-        mode === "moss" ? "New, untested: outside the mask on picture 1 the original is pasted back"
+        mode === "moss" ? "Outside the mask on picture 1 the original is pasted back"
           : "Snapback changes only the painted part of picture 1"));
     }
     if (mode === "moss" && task === "character") rows.push(...this.snaprefRows(c, row, num));
@@ -223,7 +223,7 @@ class ComposeWindow {
           const n = sizeLayoutHelper(slot);
           if (!n) { toast(this.root, "The layout node isn't installed", "bad"); return; }
           glideTo(n);
-        }), mode === "moss" ? "Draw boxes; text boxes render their text. Turn the enhancer off." : "Draw boxes, type each box's text. Magic Prompt off."));
+        }), mode === "moss" ? "Draw boxes; text boxes render their text." : "Draw boxes, type each box's text. Magic Prompt stays off here."));
     }
     if (!rows.length) return null;
     return h("div.sim-panel", h("div.uc-ph", h("div.sim-h2", "Options"), h("span.sim-muted", `${MODE_NAME[mode]} · ${TASKS[task][0]}`)), ...rows);
@@ -275,7 +275,7 @@ class ComposeWindow {
     const kids = [h("div.uc-ph", h("div.sim-h2", p.length ? "Before you render" : "Ready"), h("span.sim-muted", `${MODE_NAME[mode]} · ${TASKS[task][0]}`))];
     if (p.length) kids.push(...p.map((t) => h("div.uc-prob", icon("alert", 15), h("span", t))));
     else kids.push(h("div.uc-ok", icon("circleCheck", 15), h("span", "Everything this task needs is there.")));
-    if (NEW_CELLS.has(`${mode}/${task}`)) kids.push(h("div.uc-prob.new", icon("info", 15), h("span", "This one isn't in the MOSS AIO: built from its Edit and the Ideogram mask, not tested on the GPU yet.")));
+    if (NEW_CELLS.has(`${mode}/${task}`)) kids.push(h("div.uc-prob.new", icon("info", 15), h("span", "New here: the MOSS AIO doesn't have it. It's MOSS Edit with the original pasted back outside the mask.")));
     return h("div.sim-panel", ...kids);
   }
 }

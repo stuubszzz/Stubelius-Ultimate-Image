@@ -7,23 +7,13 @@ import {
 } from "./uim_ui.js";
 import {
   MODES, MODE_NAME, TASKS, NEEDS, DEFAULTS, missingFor, hasNode, setupNode, currentMode, modeSettings,
-  setModeSetting, changed, nodeDefs, options, withValue,
+  setModeSetting, changed, nodeDefs, options, withValue, fileRows, samplerMissing, samplerHelp,
 } from "./uim_common.js";
 
 const CARD_TEXT = {
   moss: "Photo-real and illustration. Edit with up to 4 pictures, SnapRef characters, depth guide, layout boxes, 4-step turbo.",
   qwen: "Native 2K. Combine up to 4 pictures, extend, ControlNet guide, inpaint, transparent PNG, the official prompt enhancer.",
   ideo: "Text and design. Magic Prompt, edit with Snapback, up to 4 pictures, layout boxes with text, sizes up to 6:1.",
-};
-
-// model pickers per mode: [key, label, node type, input name]
-const MODEL_ROWS = {
-  moss: [["model", "Model", "UNETLoader", "unet_name"], ["base_model", "Base (SnapRef)", "UNETLoader", "unet_name"],
-    ["text_encoder", "Text encoder", "CLIPLoader", "clip_name"], ["vae", "VAE", "VAELoader", "vae_name"]],
-  qwen: [["model", "Model (Turbo or Base)", "UNETLoader", "unet_name"], ["text_encoder", "Text encoder", "CLIPLoader", "clip_name"],
-    ["vae", "VAE", "VAELoader", "vae_name"], ["pe_model", "Prompt enhancer", "CLIPLoader", "clip_name"]],
-  ideo: [["model", "Model", "UNETLoader", "unet_name"], ["text_encoder", "Text encoder", "CLIPLoader", "clip_name"],
-    ["vae", "VAE", "VAELoader", "vae_name"]],
 };
 
 class SetupWindow {
@@ -46,14 +36,8 @@ class SetupWindow {
 
   async load(force) {
     if (!this.defs || force) {
-      this.defs = await nodeDefs();
-      if (force) {
-        try {
-          const r = await window.comfyAPI.api.api.fetchApi("/object_info");
-          this.defs = r.ok ? await r.json() : this.defs;
-        } catch (e) { /* keep the old list */ }
-        toast(this.root, "Model folders read again");
-      }
+      this.defs = await nodeDefs(force);
+      if (force) toast(this.root, "Model folders read again");
     }
     this.render();
   }
@@ -68,9 +52,11 @@ class SetupWindow {
     const s = modeSettings(mode);
     clear(this.main);
     const miss = missingFor(mode);
-    const missFiles = this.missingFiles(mode, s);
-    this.status.className = "sim-status" + (miss.length || missFiles.length ? " warn" : " ok");
-    this.status.lastChild.textContent = miss.length ? "Nodes missing" : missFiles.length ? "Files missing" : `${MODE_NAME[mode]} ready`;
+    const files = fileRows(mode, s);
+    const missFiles = files.filter((f) => f.missing && !f.row[4]);   // the ones every task needs
+    const smp = samplerMissing(mode, s);
+    this.status.className = "sim-status" + (miss.length || missFiles.length || smp ? " warn" : " ok");
+    this.status.lastChild.textContent = miss.length ? "Nodes missing" : missFiles.length ? "Files missing" : smp ? "Sampler missing" : `${MODE_NAME[mode]} ready`;
 
     // the three modes
     const cards = h("div.us-cards");
@@ -91,18 +77,14 @@ class SetupWindow {
     this.main.appendChild(h("div.us-grid", left, right));
 
     // models
-    const rows = h("div.us-models");
-    for (const [key, labelText, type, input] of MODEL_ROWS[mode]) {
-      const opts = options(this.defs, type, input);
-      const v = s[key];
-      const ok = !opts.length || opts.includes(v);
-      const list = ok ? opts : [v, ...opts];
-      rows.appendChild(h("div.us-mrow", { class: ok ? null : "bad" },
-        h("span.us-mlabel", labelText),
-        select(list.map((o) => [o, o]), v, (nv) => setModeSetting(mode, key, nv)),
-        ok ? null : h("span.us-mmiss", { title: "Not in your models folder: pick another file or download it" }, icon("alert", 14), "missing")));
-    }
-    left.appendChild(h("div.sim-panel", h("div.us-ph", h("div.sim-h2", "Models"), h("span.sim-muted", "the AIO's files are the defaults")), rows));
+    const fileRow = ({ row: [key, labelText, , , use], list, value, missing }) => h("div.us-mrow", { class: missing ? "bad" : null },
+      h("span.us-mlabel", labelText, use ? h("span.sim-muted.us-muse", use) : null),
+      select(withValue(list, value).map((o) => [o, o]), value, (nv) => setModeSetting(mode, key, nv)),
+      missing ? h("span.us-mmiss", { title: "Not in your models folder: pick another file or download it" }, icon("alert", 14), "missing") : null);
+    left.appendChild(h("div.sim-panel", h("div.us-ph", h("div.sim-h2", "Models"), h("span.sim-muted", "every task needs these")),
+      h("div.us-models", ...files.filter((f) => !f.row[4]).map(fileRow))));
+    left.appendChild(h("div.sim-panel", h("div.us-ph", h("div.sim-h2", "Extra files"), h("span.sim-muted", "only for the task or switch named")),
+      h("div.us-models", ...files.filter((f) => f.row[4]).map(fileRow))));
 
     // speed-ups and tools
     left.appendChild(h("div.sim-panel", h("div.us-ph", h("div.sim-h2", "Speed-ups and tools")), ...this.tools(mode, s)));
@@ -132,15 +114,6 @@ class SetupWindow {
     this.fit?.();
   }
 
-  missingFiles(mode, s) {
-    const out = [];
-    for (const [key, , type, input] of MODEL_ROWS[mode]) {
-      const opts = options(this.defs, type, input);
-      if (opts.length && !opts.includes(s[key])) out.push(key);
-    }
-    return out;
-  }
-
   row(labelText, control, hint) {
     return h("div.us-trow", h("div.us-tlabel", h("b", labelText), hint ? h("span.sim-muted", hint) : null), control);
   }
@@ -152,7 +125,7 @@ class SetupWindow {
   tools(mode, s) {
     if (mode === "moss") {
       return [
-        this.tog(mode, s, "turbo", "Turbo (4-step LoRA)", "Create only. CFG 1, 4 steps at 1 MP, 6 at 1.5 MP, 8 at 4 MP"),
+        this.tog(mode, s, "turbo", "Turbo (4-step LoRA)", "Create, Guide and Layout. CFG 1, 4 steps at 1 MP, 6 at 1.5 MP, 8 at 4 MP"),
         s.turbo ? this.row("Turbo steps", seg([[4, "4"], [6, "6"], [8, "8"]], s.turbo_steps, (v) => setModeSetting(mode, "turbo_steps", v))) : null,
         s.turbo ? this.tog(mode, s, "variety", "Turbo variety (ReDiverse)", "More different seeds; a new prompt takes about 3 min") : null,
         this.tog(mode, s, "enhancer", "Prompt enhancer", "Create only, the official skill on the same text encoder"),
@@ -169,7 +142,7 @@ class SetupWindow {
       ];
     }
     return [
-      this.tog(mode, s, "magic", "Magic Prompt", "Writes the JSON caption, +13-15 s. Off for Layout"),
+      this.tog(mode, s, "magic", "Magic Prompt", "Writes the JSON caption, +13-15 s. Layout never uses it"),
       this.tog(mode, s, "low_vram", "Low VRAM (KJ)", "Chunks the feed-forward, a little slower"),
     ];
   }
@@ -187,7 +160,8 @@ class SetupWindow {
         this.row("Steps", num("steps", 4, 80, 1), "official 50, the AIO 30"),
         this.row("CFG", num("cfg", 1, 8, 0.1), "official 3, the AIO 3.5"),
         this.row("Sampler", select(withValue(samplers, s.sampler).map((o) => [o, o]), s.sampler, (v) => setModeSetting(mode, "sampler", v))),
-      ];
+        samplerMissing(mode, s) ? h("div.us-warn", icon("alert", 14), samplerHelp(samplerMissing(mode, s))) : null,
+      ].filter(Boolean);
     }
     if (mode === "qwen") return [this.row("Base steps", num("steps", 8, 60, 1), "Turbo uses its own 8")];
     return [this.row("Steps", num("steps", 4, 40, 1), "the 4.6 preset is 12")];
@@ -259,6 +233,7 @@ function injectSetupStyles() {
 .sim-us .us-mrow{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:12px;align-items:center}
 .sim-us .us-mrow .sim-select{width:100%;min-width:0}
 .sim-us .us-mrow.bad .sim-select{border-color:rgba(255,92,92,.7)}
+.sim-us .us-muse{display:block;font-size:11px}
 .sim-us .us-mlabel{color:var(--text2);font-size:13px}
 .sim-us .us-mmiss{display:flex;align-items:center;gap:4px;color:rgb(255,92,92);font-size:12px}
 .sim-us .us-trow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 14px;border-radius:14px;background:var(--well);

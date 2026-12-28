@@ -10,6 +10,8 @@ Finish   the picked take through DLSS 5 + Color Lock or RTX VSR, saved. It holds
 import json
 import logging
 
+import comfy.samplers
+import folder_paths
 import nodes as comfy_nodes
 
 from . import uimg_graph as U
@@ -35,6 +37,42 @@ def _missing(graph):
         if t not in have:
             out.append(f"{t} ({U.PACKS[t]})" if t in U.PACKS else t)
     return out
+
+
+def _listing(folder):
+    try:
+        return folder_paths.get_filename_list(folder)
+    except KeyError:
+        return None
+
+
+def _stop_if_missing(graph):
+    """Nodes, model files and samplers the graph needs and this ComfyUI doesn't have, said in one message."""
+    miss = _missing(graph)
+    if miss:
+        raise ValueError("[Ultimate Image] these nodes aren't installed: " + ", ".join(miss)
+                         + ". Install the packs in brackets with ComfyUI-Manager, then restart ComfyUI.")
+    files = U.resolve_files(graph, _listing)
+    if files:
+        raise ValueError("[Ultimate Image] these files aren't there: " + ", ".join(files)
+                         + ". Download them or pick another file in the Setup window.")
+    for n in graph.values():
+        name = n["inputs"].get("sampler_name") if n["class_type"] == "KSamplerSelect" else None
+        if name and name not in comfy.samplers.SAMPLER_NAMES:
+            raise ValueError(f"[Ultimate Image] the sampler {name} isn't installed. "
+                             + ("It comes with the RES4LYF pack: install it with ComfyUI-Manager and restart, or pick "
+                                if name.startswith("res_") else "Pick ")
+                             + "another sampler, such as euler, in the Setup window.")
+
+
+def _see_through(path):
+    """True when a saved take has real transparency (Qwen saves an alpha channel on every picture, mostly solid)."""
+    from PIL import Image
+    try:
+        with Image.open(path) as im:
+            return im.mode == "RGBA" and im.getchannel("A").getextrema()[0] < 250
+    except OSError:
+        return False
 
 
 def _color_lock():
@@ -96,15 +134,14 @@ class StubeliusImageCompose:
         over = dict(setup["modes"].get(mode) or {})
         over.update(c)
         s = U.settings(mode, task, **over)
+        if task == "layout":
+            s["magic"] = False       # Magic Prompt would rewrite the boxes
         s.update(prompt=prompt, negative=negative, seed=int(seed), takes=int(takes), images=images)
         problems = U.check(s)
         if problems:
             raise ValueError("[Ultimate Image] " + " ".join(problems))
         graph, link = U.build_compose(s, prefix=f"{unique_id}.uimg.")
-        miss = _missing(graph)
-        if miss:
-            raise ValueError("[Ultimate Image] these nodes aren't installed: " + ", ".join(miss)
-                             + ". Install the packs in brackets with ComfyUI-Manager, then restart ComfyUI.")
+        _stop_if_missing(graph)
         info = {"mode": mode, "task": task, "seeds": [int(seed) + i for i in range(int(takes))],
                 "new": (mode, task) in U.NEW_CELLS}
         return {"result": (link, info), "expand": graph}
@@ -178,7 +215,10 @@ class StubeliusImageFinish:
             # the Finish button: the picked take as Takes saved it (an 8-bit PNG), nothing upstream runs again
             sub = str(source.get("subfolder") or "").strip("/")
             name = f"{sub}/{source['filename']}" if sub else str(source["filename"])
-            one = g.add("LoadImage", image=f"{name} [{source.get('type') or 'output'}]").o
+            file = f"{name} [{source.get('type') or 'output'}]"
+            load = g.add("LoadImage", image=file)
+            one = load.o
+            alpha = load[1] if _see_through(folder_paths.get_annotated_filepath(file)) else None
             mode, seed = source.get("mode") or "image", source.get("seed", 0)
         else:
             # a plain Run with hold off: the winner straight from the batch
@@ -186,13 +226,16 @@ class StubeliusImageFinish:
             pick = min(max(1, int(winner)), n) - 1
             src = dynprompt.get_node(unique_id)["inputs"]["takes"]   # the link into this node
             one = g.add("ImageFromBatch", image=src, batch_index=pick, length=1).o
+            alpha = None
+            if takes.shape[-1] == 4 and float(takes[pick, ..., 3].min()) < 0.98:
+                split = g.add("SplitImageWithAlpha", image=one)
+                one, alpha = split.o, split[1]
             mode = info["mode"]
             seed = info["seeds"][pick] if pick < len(info["seeds"]) else 0
-        graph, out = U.build_finish(one, mode, f, prefix=f"{unique_id}.fin.up.", color_lock=_color_lock())
+        graph, out = U.build_finish(one, mode, f, prefix=f"{unique_id}.fin.up.", color_lock=_color_lock(),
+                                     alpha=alpha)
         graph.update(g.finalize())
-        miss = _missing(graph)
-        if miss:
-            raise ValueError("[Ultimate Image] these nodes aren't installed: " + ", ".join(miss) + ".")
+        _stop_if_missing(graph)
         save = U.G(f"{unique_id}.fin.save.")
         save.add("SaveImage", images=out, filename_prefix=f"StubeliusImage/final/{mode}_{seed}")
         graph.update(save.finalize())

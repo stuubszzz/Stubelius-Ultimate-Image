@@ -21,7 +21,7 @@ export const TASKS = {
   guide: ["Guide", "scan", ["moss", "qwen"], "Pose and layout from a control picture"],
   layout: ["Layout", "grid", ["moss", "ideo"], "Boxes that say what goes where, text included"],
 };
-export const NEW_CELLS = new Set(["moss/area"]);          // not in the AIO it comes from: untested until a GPU run
+export const NEW_CELLS = new Set(["moss/area"]);          // not in the AIO it comes from
 export const EDIT_LIKE = new Set(["edit", "combine", "area"]);
 
 // Picture slots a task uses: [slot, label, required]
@@ -41,21 +41,88 @@ export const DEFAULTS = {
     model: "moss_image_sft_int8_convrot.safetensors", base_model: "moss_image_base_bf16.safetensors",
     text_encoder: "moss_te_heretic_full_int8_convrot.safetensors", vae: "flux2-vae_small.safetensors",
     aspect: "9:16 (Portrait Widescreen)", megapixels: 1, steps: 30, cfg: 3.5, sampler: "res_2s", scheduler: "simple",
+    edit_lora: "moss_image_edit_lora_rank_64_bf16.safetensors", turbo_lora: "moss_image_sft_4step_v2.0.safetensors",
+    depth_lora: "moss_image_color_depth_control.safetensors", moge_model: "moge_3_vitl_fp16.safetensors",
+    snapref_adapter: "snapref_moss_v4_fp8.safetensors",
     slg: true, turbo: false, turbo_steps: 6, variety: false, enhancer: false,
     guide_source: "photo", moge_output: "mask", guide_strength: 1, guide_end: 0.6, use_mask: null,
   },
   qwen: {
     model: "qwen_image_2.1_turbo_int8_convrot.safetensors", text_encoder: "qwen3vl_8b_heretic_1.3.0_int8convrot.safetensors",
     vae: "qwen_image_2.1_vae_bf16.safetensors", pe_model: "qwen3.5_9b_qwen_image_2.1_pe_t2i.int8_convrot.safetensors",
+    turbo_lora: "Qwen2.1\\qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors",
+    controlnet: "qwen_image_2.1_fun_controlnet_union_int8_convrot.safetensors",
     aspect: "1:1 (Square)", megapixels: 4, turbo: true, turbo_lora_on: false, steps: 30, canvas: true, rgba: false,
     enhancer: false, canny: true, guide_strength: 1, inpaint_grow: 8,
   },
   ideo: {
     model: "ideogram_4.6_int8_convrot.safetensors", text_encoder: "qwen3vl_8b_int8_convrot.safetensors",
-    vae: "flux2-vae.safetensors", aspect: "16:9 (Widescreen)", megapixels: 2, steps: 12, magic: true, low_vram: false,
+    vae: "flux2-vae.safetensors", magic_lora: "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors", aspect: "16:9 (Widescreen)", megapixels: 2, steps: 12, magic: true, low_vram: false,
     custom_size: null,
   },
 };
+
+// The model files of a mode: [setting, label, loader node, its input, what uses it, (task, settings) -> needed now]
+export const TURBO_TASKS = new Set(["create", "guide", "layout"]);
+const LORA = ["LoraLoaderModelOnly", "lora_name"];
+export const FILES = {
+  moss: [
+    ["model", "Model", "UNETLoader", "unet_name", "", (t) => t !== "character"],
+    ["text_encoder", "Text encoder", "CLIPLoader", "clip_name", "", () => true],
+    ["vae", "VAE", "VAELoader", "vae_name", "", () => true],
+    ["base_model", "Base model", "UNETLoader", "unet_name", "Character", (t) => t === "character"],
+    ["snapref_adapter", "SnapRef", "SnapRefMoss", "adapter", "Character", (t) => t === "character"],
+    ["edit_lora", "Edit LoRA", ...LORA, "Edit, Combine, Fix an area", (t) => EDIT_LIKE.has(t)],
+    ["turbo_lora", "Turbo LoRA", ...LORA, "Turbo", (t, s) => s.turbo && TURBO_TASKS.has(t)],
+    ["depth_lora", "Depth LoRA", ...LORA, "Guide", (t) => t === "guide"],
+    ["moge_model", "MoGe", "LoadMoGeModel", "model_name", "Guide from a photo", (t, s) => t === "guide" && s.guide_source === "photo"]],
+  qwen: [
+    ["model", "Model (Turbo or Base)", "UNETLoader", "unet_name", "", () => true],
+    ["text_encoder", "Text encoder", "CLIPLoader", "clip_name", "", () => true],
+    ["vae", "VAE", "VAELoader", "vae_name", "", () => true],
+    ["controlnet", "ControlNet", "ModelPatchLoader", "name", "Guide, Fix an area", (t) => t === "guide" || t === "area"],
+    ["pe_model", "Prompt enhancer", "CLIPLoader", "clip_name", "Prompt enhancer", (t, s) => !!s.enhancer],
+    ["turbo_lora", "Turbo LoRA", ...LORA, "Turbo on a Base file", (t, s) => !!s.turbo_lora_on]],
+  ideo: [
+    ["model", "Model", "UNETLoader", "unet_name", "", () => true],
+    ["text_encoder", "Text encoder", "CLIPLoader", "clip_name", "", () => true],
+    ["vae", "VAE", "VAELoader", "vae_name", "", () => true],
+    ["magic_lora", "Magic Prompt LoRA", "LoraLoader", "lora_name", "Magic Prompt", (t, s) => !!s.magic && t !== "layout"]],
+};
+// The same encoder under another name, used when the default isn't there (uimg_graph.ALTERNATIVES)
+const ALTERNATIVES = {
+  "moss_te_heretic_full_int8_convrot.safetensors": ["qwen3.5_9b_int8_convrot.safetensors"],
+  "qwen3vl_8b_heretic_1.3.0_int8convrot.safetensors": ["qwen3vl_8b_int8_convrot.safetensors"],
+};
+const baseName = (f) => String(f).replace(/\\/g, "/").split("/").pop().toLowerCase();
+
+// The file as this ComfyUI lists it: the same name, the same file in another subfolder, or its stock twin
+export function findFile(list, name) {
+  if (list.includes(name)) return name;
+  for (const want of [name, ...(ALTERNATIVES[baseName(name)] || [])]) {
+    const hit = list.find((f) => baseName(f) === baseName(want));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+// [row, missing?] for each file of the mode; a loader ComfyUI doesn't have is the node check's business
+export function fileRows(mode, s = modeSettings(mode)) {
+  return FILES[mode].map((row) => {
+    const [key, , type, input] = row;
+    if (!defs?.[type]) return { row, list: [], value: s[key], missing: false };
+    const list = options(defs, type, input);
+    const hit = findFile(list, s[key]);
+    return { row, list, value: hit || s[key], missing: !hit };
+  });
+}
+
+// The sampler RES4LYF brings (MOSS's default), or any other one this ComfyUI doesn't list
+export function samplerMissing(mode, s = modeSettings(mode)) {
+  if (mode !== "moss" || !defs?.KSamplerSelect) return "";
+  return options(defs, "KSamplerSelect", "sampler_name").includes(s.sampler) ? "" : s.sampler;
+}
+export const samplerHelp = (name) => `${/^res_/.test(name) ? `${name} comes with the RES4LYF pack: install it,` : `${name} isn't installed:`} or pick another sampler in Setup (euler works without it).`;
 
 // Node types each mode needs, by pack, and when: (task, settings, compose) -> needed now
 const always = () => true;
@@ -63,7 +130,7 @@ const loras = (t, s) => Array.isArray(s.loras) && s.loras.some((l) => l.on !== f
 const masked = (t, s, c) => t === "area" || ((t === "edit" || t === "combine") && c.use_mask === true);
 export const NEEDS = {
   moss: [["SnapRefMoss", "ComfyUI-SnapRef-Moss", "Character", (t) => t === "character"],
-    ["ReDiverseApply", "ComfyUI-ReDiverse", "Turbo variety", (t, s) => t === "create" && s.turbo && s.variety],
+    ["ReDiverseApply", "ComfyUI-ReDiverse", "Turbo variety", (t, s) => TURBO_TASKS.has(t) && s.turbo && s.variety],
     ["MOSSImageControl", "ComfyUI 0.50 or newer", "Guide", (t) => t === "guide"],
     ["LoadMoGeModel", "ComfyUI 0.50 or newer", "Guide", (t, s) => t === "guide" && s.guide_source === "photo"],
     ["GrowMaskWithBlur", "ComfyUI-KJNodes", "Fix an area", masked],
@@ -72,7 +139,7 @@ export const NEEDS = {
   qwen: [["TextEncodeQwenImage21", "ComfyUI 0.50 or newer", "everything", always],
     ["ZImageFunControlnet", "ComfyUI 0.50 or newer", "Guide, Fix an area", (t) => t === "guide" || t === "area"],
     ["Power Lora Loader (rgthree)", "rgthree-comfy", "LoRAs", always]],
-  ideo: [["Ideogram46MagicPrompt", "ComfyUI 0.50 or newer", "Magic Prompt", (t, s) => !!s.magic],
+  ideo: [["Ideogram46MagicPrompt", "ComfyUI 0.50 or newer", "Magic Prompt", (t, s) => !!s.magic && t !== "layout"],
     ["Ideogram4PromptBuilderKJ", "ComfyUI-KJNodes", "Layout", (t) => t === "layout"],
     ["Ideogram4OptimizationsKJ", "ComfyUI-KJNodes", "Low VRAM", (t, s) => !!s.low_vram],
     ["GrowMaskWithBlur", "ComfyUI-KJNodes", "Fix an area", masked],
@@ -315,6 +382,10 @@ export function problems() {
   if (task === "layout" && mode === "ideo" && !helper("ideo_layout", false)) out.push("Fill in the layout first.");
   const miss = missingNow(mode, task, modeSettings(mode), composeState());
   if (miss.length) out.push(`Not installed: ${miss.map((m) => m[1]).filter((v, i, a) => a.indexOf(v) === i).join(", ")}.`);
+  const s = modeSettings(mode);
+  for (const { row, value, missing } of fileRows(mode, s)) if (missing && row[5](task, s)) out.push(`Missing file: ${value} (${row[1]}). Pick another one in Setup or download it.`);
+  const smp = samplerMissing(mode, s);
+  if (smp) out.push(samplerHelp(smp));
   return out;
 }
 
@@ -376,13 +447,13 @@ if (_g2p && !app.__simWrapped) {
 
 // File lists for model pickers (from ComfyUI's node definitions)
 let defs = null;
-export async function nodeDefs() {
-  if (defs) return defs;
+export async function nodeDefs(again = false) {
+  if (defs && !again) return defs;
   try {
     const r = await api.fetchApi("/object_info");
-    defs = r.ok ? await r.json() : {};
+    defs = r.ok ? await r.json() : defs || {};
   } catch (e) {
-    defs = {};
+    defs = defs || {};
   }
   return defs;
 }
