@@ -1,0 +1,438 @@
+{
+ "id": "6eae292e-221d-4855-815f-cc23b639f437",
+ "revision": 0,
+ "last_node_id": 4,
+ "last_link_id": 5,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "StubeliusImageSetup",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    1200,
+    1327
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "StubeliusImageSetup",
+    "sim_window": true
+   },
+   "inputs": [
+    {
+     "localized_name": "mode",
+     "name": "mode",
+     "type": "COMBO",
+     "widget": {
+      "name": "mode"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "setup",
+     "name": "setup",
+     "type": "STRING",
+     "widget": {
+      "name": "setup"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "setup",
+     "name": "setup",
+     "type": "UIMG_SETUP",
+     "links": [
+      1
+     ]
+    }
+   ],
+   "widgets_values": [
+    "moss",
+    "{}",
+    ""
+   ],
+   "widgets_values_named": {
+    "mode": "moss",
+    "setup": "{}",
+    "sim_setup": ""
+   }
+  },
+  {
+   "id": 2,
+   "type": "StubeliusImageCompose",
+   "pos": [
+    1320,
+    0
+   ],
+   "size": [
+    1200,
+    1187
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "StubeliusImageCompose",
+    "sim_window": true
+   },
+   "inputs": [
+    {
+     "localized_name": "setup",
+     "name": "setup",
+     "type": "UIMG_SETUP",
+     "link": 1
+    },
+    {
+     "localized_name": "task",
+     "name": "task",
+     "type": "COMBO",
+     "widget": {
+      "name": "task"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "prompt",
+     "name": "prompt",
+     "type": "STRING",
+     "widget": {
+      "name": "prompt"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "negative",
+     "name": "negative",
+     "type": "STRING",
+     "widget": {
+      "name": "negative"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "seed",
+     "name": "seed",
+     "type": "INT",
+     "widget": {
+      "name": "seed"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "takes",
+     "name": "takes",
+     "type": "INT",
+     "widget": {
+      "name": "takes"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "compose",
+     "name": "compose",
+     "type": "STRING",
+     "widget": {
+      "name": "compose"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "takes",
+     "name": "takes",
+     "type": "IMAGE",
+     "links": [
+      2
+     ]
+    },
+    {
+     "localized_name": "info",
+     "name": "info",
+     "type": "UIMG_INFO",
+     "links": [
+      3
+     ]
+    }
+   ],
+   "widgets_values": [
+    "create",
+    "",
+    "",
+    0,
+    "randomize",
+    1,
+    "{}",
+    ""
+   ],
+   "widgets_values_named": {
+    "task": "create",
+    "prompt": "",
+    "negative": "",
+    "seed": 0,
+    "control_after_generate": "randomize",
+    "takes": 1,
+    "compose": "{}",
+    "sim_compose": ""
+   }
+  },
+  {
+   "id": 3,
+   "type": "StubeliusImageTakes",
+   "pos": [
+    2640,
+    0
+   ],
+   "size": [
+    1200,
+    866
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "StubeliusImageTakes",
+    "sim_window": true
+   },
+   "inputs": [
+    {
+     "localized_name": "takes",
+     "name": "takes",
+     "type": "IMAGE",
+     "link": 2
+    },
+    {
+     "localized_name": "info",
+     "name": "info",
+     "type": "UIMG_INFO",
+     "link": 3
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "takes",
+     "name": "takes",
+     "type": "IMAGE",
+     "links": [
+      4
+     ]
+    },
+    {
+     "localized_name": "info",
+     "name": "info",
+     "type": "UIMG_INFO",
+     "links": [
+      5
+     ]
+    }
+   ],
+   "widgets_values": [
+    ""
+   ],
+   "widgets_values_named": {
+    "sim_takes": ""
+   }
+  },
+  {
+   "id": 4,
+   "type": "StubeliusImageFinish",
+   "pos": [
+    3960,
+    0
+   ],
+   "size": [
+    1200,
+    866
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "StubeliusImageFinish",
+    "sim_window": true
+   },
+   "inputs": [
+    {
+     "localized_name": "takes",
+     "name": "takes",
+     "type": "IMAGE",
+     "link": 4
+    },
+    {
+     "localized_name": "info",
+     "name": "info",
+     "type": "UIMG_INFO",
+     "link": 5
+    },
+    {
+     "localized_name": "winner",
+     "name": "winner",
+     "type": "INT",
+     "widget": {
+      "name": "winner"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "upscaler",
+     "name": "upscaler",
+     "type": "COMBO",
+     "widget": {
+      "name": "upscaler"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "hold",
+     "name": "hold",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "hold"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "finish",
+     "name": "finish",
+     "type": "STRING",
+     "widget": {
+      "name": "finish"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [],
+   "widgets_values": [
+    1,
+    "dlss5",
+    true,
+    "{}",
+    ""
+   ],
+   "widgets_values_named": {
+    "winner": 1,
+    "upscaler": "dlss5",
+    "hold": true,
+    "finish": "{}",
+    "sim_finish": ""
+   }
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   2,
+   0,
+   "UIMG_SETUP"
+  ],
+  [
+   2,
+   2,
+   0,
+   3,
+   0,
+   "IMAGE"
+  ],
+  [
+   3,
+   2,
+   1,
+   3,
+   1,
+   "UIMG_INFO"
+  ],
+  [
+   4,
+   3,
+   0,
+   4,
+   0,
+   "IMAGE"
+  ],
+  [
+   5,
+   3,
+   1,
+   4,
+   1,
+   "UIMG_INFO"
+  ]
+ ],
+ "groups": [
+  {
+   "id": 1,
+   "title": "1 SETUP",
+   "bounding": [
+    -30,
+    -94,
+    1260,
+    1457
+   ],
+   "color": "#3f789e",
+   "flags": {
+    "sim_stage": true
+   }
+  },
+  {
+   "id": 2,
+   "title": "2 COMPOSE",
+   "bounding": [
+    1290,
+    -94,
+    1260,
+    1317
+   ],
+   "color": "#3f789e",
+   "flags": {
+    "sim_stage": true
+   }
+  },
+  {
+   "id": 3,
+   "title": "3 TAKES",
+   "bounding": [
+    2610,
+    -94,
+    1260,
+    996
+   ],
+   "color": "#3f789e",
+   "flags": {
+    "sim_stage": true
+   }
+  },
+  {
+   "id": 4,
+   "title": "4 FINISH",
+   "bounding": [
+    3930,
+    -94,
+    1260,
+    996
+   ],
+   "color": "#3f789e",
+   "flags": {
+    "sim_stage": true
+   }
+  }
+ ],
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.5,
+   "offset": [
+    60,
+    220
+   ]
+  }
+ },
+ "version": 0.4
+}
