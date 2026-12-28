@@ -127,7 +127,7 @@ class SetupWindow {
       return [
         this.tog(mode, s, "turbo", "Turbo (4-step LoRA)", "Create, Guide and Layout. CFG 1, 4 steps at 1 MP, 6 at 1.5 MP, 8 at 4 MP"),
         s.turbo ? this.row("Turbo steps", seg([[4, "4"], [6, "6"], [8, "8"]], s.turbo_steps, (v) => setModeSetting(mode, "turbo_steps", v))) : null,
-        s.turbo ? this.tog(mode, s, "variety", "Turbo variety (ReDiverse)", "More different seeds; a new prompt takes about 3 min") : null,
+        s.turbo ? this.tog(mode, s, "variety", "Turbo variety (ReDiverse)", "More different seeds; a new prompt takes about a minute longer (5090, 1 MP)") : null,
         this.tog(mode, s, "enhancer", "Prompt enhancer", "Create only, the official skill on the same text encoder"),
         this.tog(mode, s, "slg", "Skip layer guidance (layer 22)", "On in the AIO"),
       ].filter(Boolean);

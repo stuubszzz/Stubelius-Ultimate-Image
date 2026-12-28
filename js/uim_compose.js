@@ -276,6 +276,7 @@ class ComposeWindow {
     if (p.length) kids.push(...p.map((t) => h("div.uc-prob", icon("alert", 15), h("span", t))));
     else kids.push(h("div.uc-ok", icon("circleCheck", 15), h("span", "Everything this task needs is there.")));
     if (NEW_CELLS.has(`${mode}/${task}`)) kids.push(h("div.uc-prob.new", icon("info", 15), h("span", "New here: the MOSS AIO doesn't have it. It's MOSS Edit with the original pasted back outside the mask.")));
+    if (mode === "moss" && task === "combine") kids.push(h("div.uc-prob.new", icon("info", 15), h("span", "MOSS can blend the pictures into each other. Say what each one is for (\"image 1 is the scene, image 2 is the person\"), or use Qwen or Ideogram for this.")));
     return h("div.sim-panel", ...kids);
   }
 }

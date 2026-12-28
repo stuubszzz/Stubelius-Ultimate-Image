@@ -423,7 +423,7 @@ def _ideo(g: G, s: dict):
                         image=img, reference=raw[0].o, mask=mask).o
             if grow is not None:
                 img = g.add("ImageCompositeMasked", x=0, y=0, resize_source=False, destination=img,
-                            source=sized[0].o, mask=grow[1]).o
+                            source=raw[0].o, mask=grow[1]).o   # raw: Snapback gives picture 1's own size, the sized copy is stretched to 32s
         return img
     return take
 
