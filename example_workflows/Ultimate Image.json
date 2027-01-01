@@ -1,7 +1,7 @@
 {
  "id": "6eae292e-221d-4855-815f-cc23b639f437",
  "revision": 0,
- "last_node_id": 4,
+ "last_node_id": 5,
  "last_link_id": 5,
  "nodes": [
   {
@@ -322,6 +322,25 @@
     "finish": "{}",
     "sim_finish": ""
    }
+  },
+  {
+   "id": 5,
+   "type": "StubeliusImageGuide",
+   "pos": [
+    -1100,
+    0
+   ],
+   "size": [
+    960,
+    2000
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "title": "HOW TO USE",
+   "properties": {}
   }
  ],
  "links": [

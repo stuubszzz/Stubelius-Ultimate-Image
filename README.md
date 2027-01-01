@@ -1,6 +1,12 @@
 # Stubelius Ultimate Image
 
+[![Watch the Ultimate Image tutorial on YouTube](docs/video-tutorial.jpg)](https://youtu.be/0UiQ2uIZYJc)
+
+**▶ [Watch the tutorial on YouTube](https://youtu.be/0UiQ2uIZYJc)** (26 min). It goes through all four windows and every task in the three models.
+
 One ComfyUI workflow for three image models: MOSS, Qwen-Image 2.1 and Ideogram 4.6. It has the same four-window layout as Ultimate H3. You pick the model in Setup, the task in Compose, the best take in Takes, and Finish upscales and saves it.
+
+![The four windows of Ultimate Image: Setup, Compose, Takes and Finish](docs/ultimate-image.jpg)
 
 Each mode builds the graph of its AIO workflow (MOSS AIO v1.3, Qwen-Image 2.1 AIO, Ideogram 4.6 AIO v1.1) with the same nodes and settings, so a picture made here comes out the way it does in the AIO.
 
@@ -18,6 +24,8 @@ Each mode builds the graph of its AIO workflow (MOSS AIO v1.3, Qwen-Image 2.1 AI
 | Layout boxes | yes, text boxes too | | yes (KJ prompt builder) |
 
 ## The four windows
+
+The example workflow has a How to use window to the left of Setup, with the steps, the tasks and the video tutorial.
 
 1. Setup has the mode, its model files (a missing file shows in red, the extra ones with the task they belong to), speed-ups, sampling, your LoRAs for that mode, and the look of the windows.
 2. Compose has the task, the prompt, the pictures and the task's options, then Render. Every picture slot is a LoadImage node kept behind the window, so the upload, the preview and ComfyUI's own mask editor (Paint mask) work as usual. Layout opens the box editor under the window at the mode's canvas size. The box editors need ComfyUI's Nodes 2.0 mode.

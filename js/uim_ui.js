@@ -604,7 +604,9 @@ export function autoHeight(node, root, { minHeight = 400, extra = 50, minWidth =
         // a window ComfyUI hides (off screen, collapsed) or hasn't put on the page measures 0, and a copy's clone
         // isn't in any graph: their size stays as it is
         if (!node.graph || !root.isConnected || !root.getClientRects().length) return;
-        if (root.querySelector(":scope > .sim-inner")?.offsetHeight === 0) return;
+        const box = root.querySelector(":scope > .sim-inner");
+        if (box?.offsetHeight === 0) return;
+        if (box && box.offsetWidth < minWidth * 0.6) return;   // not at its real width yet: text wrapped that narrow measures far too tall
         const content = Math.max(windowHeight(root), minHeight);
         const width = Math.max(node.size?.[0] || minWidth, minWidth);
         const height = Math.ceil(content + extra);
@@ -648,8 +650,10 @@ export function hideWidget(w) {
 export function mountWindow(node, name, root, { minWidth = 1200, minHeight = 600 } = {}) {
   node.widgets_start_y = 0;
   const w = node.addDOMWidget(name, name, root, { serialize: false, hideOnZoom: false, getMinHeight: () => minHeight });
+  // a window that isn't laid out at its real width yet measures far too tall: keep the minimum until it is
+  const narrow = () => (root.querySelector(":scope > .sim-inner")?.offsetWidth ?? minWidth) < minWidth * 0.6;
   w.computeSize = (width) => [Math.max(node.size?.[0] || width || minWidth, minWidth),
-    Math.max(windowHeight(root), minHeight)];
+    narrow() ? minHeight : Math.max(windowHeight(root), minHeight)];
   return w;
 }
 
@@ -790,7 +794,7 @@ const CSS = `
 .sim[data-theme="cyber"] .us-card.on{box-shadow:none;background:rgba(252,238,10,.06)}
 .sim[data-theme="cyber"] .sim-logo{box-shadow:none}
 .sim[data-theme="cyber"] .sim-ttl,.sim[data-theme="cyber"] .sim-h2,.sim[data-theme="cyber"] .us-art-name{text-transform:uppercase;letter-spacing:.06em}
-.sim[data-theme="cyber"] .sim-ttl{color:rgb(var(--ac))}
+.sim[data-theme="cyber"] .sim-ttl{color:rgb(var(--ac));font-size:17px;letter-spacing:.03em}
 .sim[data-theme="cyber"] .sim-lbl{font-family:var(--fm);letter-spacing:.16em;color:rgba(0,240,255,.85)}
 .sim[data-theme="cyber"] .sim-chip .sim-lbl{letter-spacing:.04em}
 .sim[data-theme="cyber"] .sim-step.on b{background:rgb(var(--ac))}
